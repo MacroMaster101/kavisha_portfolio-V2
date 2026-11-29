@@ -103,6 +103,10 @@ export const PROJECT_METADATA: Record<string, {
     ],
     "latestRelease": null
   },
+  "gazettelens-lk": {
+    "allLanguages": [],
+    "latestRelease": null
+  },
   "home-tutor": {
     "allLanguages": [
       "Java"
@@ -121,6 +125,13 @@ export const PROJECT_METADATA: Record<string, {
   },
   "it3012---it24101927": {
     "allLanguages": [],
+    "latestRelease": null
+  },
+  "it3091_ml_assignment": {
+    "allLanguages": [
+      "Jupyter Notebook",
+      "Python"
+    ],
     "latestRelease": null
   },
   "job-hunting-tracker": {
@@ -211,7 +222,7 @@ export const PROJECT_METADATA: Record<string, {
     "latestRelease": {
       "version": "v1.0.13",
       "url": "https://github.com/MacroMaster101/Stremio_Discord_Rich_Presence/releases/download/v1.0.13/Stremio-Discord-Presence-Setup-1.0.13.exe",
-      "downloads": 883
+      "downloads": 910
     }
   },
   "thilak_products_website": {
