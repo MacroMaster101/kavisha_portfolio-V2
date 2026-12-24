@@ -6,8 +6,8 @@ import { KNOWLEDGE } from './knowledge.js';
 // here, and gets the answer back as a plain-text stream.
 
 // OpenAI model for the chat. CHAT_MODEL switches it without a code change (for example
-// gpt-5.4-mini, or gpt-4.1-mini for a non-reasoning model).
-const DEFAULT_MODEL = 'gpt-5-mini';
+// gpt-5.4-nano, or gpt-4.1-mini for a non-reasoning model).
+const DEFAULT_MODEL = 'gpt-5.4-mini';
 
 // Reasoning models (gpt-5 and later, o-series) take a reasoning effort; the ChatGPT
 // "chat" aliases and older GPT-4 models reject it.
