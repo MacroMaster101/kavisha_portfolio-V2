@@ -16,7 +16,9 @@ export interface GithubRepo {
   forks_count: number;
   fork: boolean;
   private?: boolean;
+  // The last push (see parseGithubRepo), not GitHub's own updated_at.
   updated_at: string;
+  created_at?: string;
   allLanguages: string[];
   latestRelease?: LatestRelease | null;
 }
@@ -28,13 +30,16 @@ export const GITHUB_API_HEADERS = {
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28',
 } as const;
-const GITHUB_API = `https://api.github.com/users/${GITHUB_OWNER}/repos?sort=updated&per_page=100&type=public`;
+const GITHUB_API = `https://api.github.com/users/${GITHUB_OWNER}/repos?sort=pushed&per_page=100&type=public`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const finiteNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const isoDate = (value: unknown) =>
+  typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
 
 export function safeHttpUrl(value: unknown, allowedHosts?: readonly string[]): string | null {
   if (typeof value !== 'string' || value.length > 2048) return null;
@@ -110,9 +115,9 @@ export function parseGithubRepo(value: unknown): GithubRepo | null {
     ? value.name
     : null;
   const htmlUrl = safeHttpUrl(value.html_url, ['github.com']);
-  const updatedAt = typeof value.updated_at === 'string' && !Number.isNaN(Date.parse(value.updated_at))
-    ? value.updated_at
-    : null;
+  // GitHub bumps updated_at only when repo metadata changes, so it can trail real work by
+  // months. pushed_at is the last push; cached repos no longer carry it and use updated_at.
+  const updatedAt = isoDate(value.pushed_at) ?? isoDate(value.updated_at);
   if (id === null || !name || !htmlUrl || !updatedAt || value.private === true) return null;
 
   const repoUrl = new URL(htmlUrl);
@@ -142,6 +147,7 @@ export function parseGithubRepo(value: unknown): GithubRepo | null {
     fork: value.fork === true,
     private: false,
     updated_at: updatedAt,
+    created_at: isoDate(value.created_at) ?? undefined,
     allLanguages,
     latestRelease: parseRelease(value.latestRelease),
   };
@@ -177,9 +183,10 @@ export function parseGithubRepoCache(
 
 // Bump this when the cached shape or fallback set changes, to discard stale caches
 // in returning visitors' browsers (e.g. one that cached a now-private repo).
-export const GITHUB_REPO_CACHE_KEY = 'gh_repos_v10';
-// Short enough that a newly published release reaches returning visitors the same hour.
-export const GITHUB_REPO_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+export const GITHUB_REPO_CACHE_KEY = 'gh_repos_v11';
+// Short enough that new pushes and releases show within minutes, while a refresh (one list
+// call plus one per released repo) every 10 minutes stays well inside GitHub's 60/hour.
+export const GITHUB_REPO_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 
 // The repo list Projects cached within the TTL, or null. About reads it too, so a
 // cached visit makes no repo-list request at all.

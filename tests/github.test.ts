@@ -4,6 +4,7 @@ import {
   countShippedProjects,
   fetchLatestRelease,
   fetchPublicGithubRepos,
+  GITHUB_REPO_CACHE_TTL,
   isProfileRepo,
   parseGithubRepo,
   parseGithubRepoCache,
@@ -199,4 +200,17 @@ test('fetchPublicGithubRepos: callers share one request, and a failed one is ret
   assert.equal(repos[0].name, 'public-project');
   await fetchPublicGithubRepos();
   assert.equal(calls.length, 2, 'a successful request is reused');
+});
+
+// GitHub only bumps updated_at when repo metadata changes, so it can trail real pushes by months.
+test('dates a repository by its last push, falling back to updated_at', () => {
+  const pushed = parseGithubRepo({ ...validRepo, pushed_at: '2026-12-24T12:51:01Z' });
+  assert.equal(pushed?.updated_at, '2026-12-24T12:51:01Z');
+  assert.equal(parseGithubRepo({ ...validRepo, pushed_at: null })?.updated_at, validRepo.updated_at);
+  // The parsed shape is what gets cached, so the date must survive being parsed again.
+  assert.equal(parseGithubRepo(pushed)?.updated_at, '2026-12-24T12:51:01Z');
+});
+
+test('keeps the repo cache short enough for new work to show up within minutes', () => {
+  assert.ok(GITHUB_REPO_CACHE_TTL <= 10 * 60 * 1000);
 });
