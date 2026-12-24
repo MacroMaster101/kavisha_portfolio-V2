@@ -25,7 +25,7 @@ coverage/
 *.tsbuildinfo
 vite.config.*.timestamp-*
 
-# Local AI/editor assistants (shared project instructions may still be committed)
+# Local AI/editor assistants and their instruction files
 .codex/
 .agents/
 .cursor/
@@ -35,6 +35,19 @@ vite.config.*.timestamp-*
 .aider*
 .claude/
 .superpowers/
+.gemini/
+.playwright-mcp/
+graphify-out/
+.mcp.json
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.cursorrules
+.cursorignore
+.windsurfrules
+.clinerules
+.github/copilot-instructions.md
 
 # Credentials and local service accounts
 *.pem
