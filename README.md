@@ -74,11 +74,11 @@ flowchart LR
     A[🐙 Public GitHub repositories] --> B[⚙️ Metadata generator]
     B --> C[🖼️ Preview and release data]
     C --> D[⚛️ React portfolio]
-    E[🛡️ Validated 24-hour cache] --> D
+    E[🛡️ Validated 10-minute cache] --> D
     D --> F[▲ Vercel deployment]
 ```
 
-The production bundle does not require GitHub access to render its core project content. Bundled fallback data keeps featured work available, while the browser can refresh public repository information and store a validated 24-hour cache.
+The production bundle does not require GitHub access to render its core project content. Bundled fallback data keeps featured work available, while the browser can refresh public repository information and store a validated 10-minute cache.
 
 ## 💻 Local Development
 

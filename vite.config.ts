@@ -81,12 +81,18 @@ function siteMetadata(): Plugin {
   }
 }
 
-// On Vercel, api/chat.ts serves the chatbot. `vite dev` doesn't run api/, so this mounts
-// the same handler on the dev server, with the API key read from .env (never VITE_-
-// prefixed, so it stays out of the browser bundle).
-function chatApiDev(): Plugin {
+// On Vercel, the files in api/ serve these routes. `vite dev` doesn't run api/, so this
+// mounts the same handlers on the dev server, with the chatbot's API key read from .env
+// (never VITE_-prefixed, so it stays out of the browser bundle).
+type ApiHandler = (request: Request) => Promise<Response>
+const API_ROUTES = [
+  { path: '/api/chat', module: '/server/chat/handler.ts', handler: 'handleChatRequest' },
+  { path: '/api/github-contributions', module: '/server/github/contributions.ts', handler: 'handleContributionsRequest' },
+]
+
+function apiDev(): Plugin {
   return {
-    name: 'chat-api-dev',
+    name: 'api-dev',
     apply: 'serve',
     configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
@@ -94,40 +100,40 @@ function chatApiDev(): Plugin {
         if (env[key] && !process.env[key]) process.env[key] = env[key]
       }
 
-      server.middlewares.use('/api/chat', async (req, res) => {
-        try {
-          const { handleChatRequest } = (await server.ssrLoadModule(
-            '/server/chat/handler.ts',
-          )) as typeof import('./server/chat/handler.js')
-          const chunks: Buffer[] = []
-          for await (const chunk of req) chunks.push(chunk as Buffer)
-          const headers = new Headers()
-          for (const [name, value] of Object.entries(req.headers)) {
-            if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)
+      for (const route of API_ROUTES) {
+        server.middlewares.use(route.path, async (req, res) => {
+          try {
+            const handle = (await server.ssrLoadModule(route.module))[route.handler] as ApiHandler
+            const chunks: Buffer[] = []
+            for await (const chunk of req) chunks.push(chunk as Buffer)
+            const headers = new Headers()
+            for (const [name, value] of Object.entries(req.headers)) {
+              if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)
+            }
+            const request = new Request(`http://${req.headers.host}${req.originalUrl ?? route.path}`, {
+              method: req.method,
+              headers,
+              body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
+            })
+            const response = await handle(request)
+            res.statusCode = response.status
+            response.headers.forEach((value, name) => res.setHeader(name, value))
+            if (response.body) for await (const chunk of response.body) res.write(chunk)
+            res.end()
+          } catch (error) {
+            server.config.logger.error(`api-dev ${route.path}: ${error instanceof Error ? error.stack : String(error)}`)
+            res.statusCode = 500
+            res.end()
           }
-          const request = new Request(`http://${req.headers.host}${req.originalUrl ?? '/api/chat'}`, {
-            method: req.method,
-            headers,
-            body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
-          })
-          const response = await handleChatRequest(request)
-          res.statusCode = response.status
-          response.headers.forEach((value, name) => res.setHeader(name, value))
-          if (response.body) for await (const chunk of response.body) res.write(chunk)
-          res.end()
-        } catch (error) {
-          server.config.logger.error(`chat-api-dev: ${error instanceof Error ? error.stack : String(error)}`)
-          res.statusCode = 500
-          res.end()
-        }
-      })
+        })
+      }
     },
   }
 }
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), splineRuntimeAssets(), splineNoEval(), siteMetadata(), chatApiDev()],
+  plugins: [react(), splineRuntimeAssets(), splineNoEval(), siteMetadata(), apiDev()],
   base: '/',
   build: {
     // Spline's physics/runtime chunks are intentionally lazy-loaded only after

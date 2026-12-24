@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type AnchorHTMLAttributes, type PointerEvent } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type Variants } from 'framer-motion';
-import { ArrowUpRight, ExternalLink, Folder, FolderOpen, Star, GitFork, Download } from 'lucide-react';
+import { ArrowUpRight, Activity, ExternalLink, Folder, FolderOpen, Star, GitFork, Download } from 'lucide-react';
+import { GitHubActivity } from '../ui/GitHubActivity';
 import { Section } from '../ui/Section';
 import { Github } from '../ui/BrandIcons';
 import { GITHUB_URL } from '../../data/contact';
@@ -358,7 +359,14 @@ const mergeRepos = (repos: GithubRepo[], liveReleases?: ReadonlyMap<string, Late
     });
   }
 
-  // Newest first. (Featured cards pick their repos by FEATURED_NAMES, so their place in
+  // A live or cached list is complete, so a bundled repo missing from it was deleted,
+  // renamed or made private: drop it instead of showing the stale fallback.
+  if (repos.length > 0) {
+    const current = new Set(repos.map(repo => repo.name.toLowerCase()));
+    for (const key of byName.keys()) if (!current.has(key)) byName.delete(key);
+  }
+
+  // Most recently pushed first. (Featured cards pick their repos by FEATURED_NAMES, so their place in
   // this order doesn't matter.)
   return Array.from(byName.values())
     // Final privacy guard — drop anything marked private no matter the source
@@ -650,6 +658,7 @@ export function Projects() {
   const [error, setError] = useState(false);
   const [activeCategory, setActiveCategory] = useState<Category>('All');
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const [showActivity, setShowActivity] = useState(false);
 
   useEffect(() => {
     if (initialState.hasFreshCache) return;
@@ -745,7 +754,18 @@ export function Projects() {
         <section className="py-12 md:py-16" data-narration-scope="projects">
           <div className="w-full max-w-[1000px] mx-auto px-6 sm:px-10">
             <div className="text-center mb-4">
-              <h3 data-narration-term="everything else" className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-slate-100 rounded">Everything Else I&apos;ve Shipped</h3>
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+                <h3 data-narration-term="everything else" className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-slate-100 rounded">
+                  {showActivity ? 'How I Work on GitHub' : <>Everything Else I&apos;ve Shipped</>}
+                </h3>
+                <button
+                  onClick={() => setShowActivity(shown => !shown)}
+                  className="inline-flex items-center gap-2 rounded-full border border-brand-primary px-4 py-1.5 font-mono text-[13px] font-medium text-brand-primary transition-colors hover:bg-brand-primary hover:text-white"
+                >
+                  {showActivity ? <Folder size={15} /> : <Activity size={15} />}
+                  {showActivity ? 'Back to projects' : 'GitHub activity'}
+                </button>
+              </div>
               <a
                 href={GITHUB_URL}
                 target="_blank"
@@ -756,6 +776,7 @@ export function Projects() {
               </a>
             </div>
 
+            {showActivity ? <GitHubActivity repos={repos} /> : (<>
             {/* Category filter pills */}
             <div data-narration-term="filter by category" className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-8 rounded-full">
               {CATEGORIES.map(cat => {
@@ -811,7 +832,7 @@ export function Projects() {
                 )}
               </div>
             )}
-
+            </>)}
           </div>
         </section>
       )}
