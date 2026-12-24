@@ -67,7 +67,7 @@ export const KNOWLEDGE = `
 - Thilak Products website (https://thilak-products-website.vercel.app): Next.js, TypeScript, Prisma, Supabase, PostgreSQL, Resend, Tailwind CSS, Playwright.
 - EcoCycle web app (https://eco-cycle-webapp.vercel.app): no description published yet.
 - Home Tutor: Java web application built with Maven, Servlets, JSP / JSTL, and Tomcat.
-- This portfolio (https://kavisha.online): React 19, TypeScript, Vite, Tailwind CSS, Framer Motion, and Spline 3D, deployed on Vercel, with a live GitHub project feed, a voice-guided tour, and this chat assistant.
+- This portfolio (https://kavisha.online): a Vite single-page app, not Next.js. React 19, TypeScript, Tailwind CSS, Framer Motion, and Spline 3D, deployed on Vercel, with a live GitHub project feed, a voice-guided tour, and this chat assistant.
 - Earlier portfolio (https://macromaster101.github.io/kavisha_portfolio/): HTML, CSS, and vanilla JavaScript.
 
 The Projects section of the site pulls the full, current list live from GitHub, so it may include work newer than this list.
