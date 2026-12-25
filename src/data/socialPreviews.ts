@@ -299,8 +299,8 @@ export const PROJECT_METADATA: Record<string, {
   "kavisha_portfolio-v2": {
     "allLanguages": [
       "TypeScript",
-      "CSS",
       "JavaScript",
+      "CSS",
       "HTML"
     ],
     "latestRelease": null
