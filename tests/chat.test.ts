@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHAT_LIMITS, createChatHandler, createRateLimiter, parseChatBody, type ChatStream } from '../server/chat/handler';
+import OpenAI from 'openai';
+import { CHAT_LIMITS, createChatHandler, createRateLimiter, parseChatBody, withModelFallback, type ChatStream } from '../server/chat/handler';
+import { KNOWLEDGE } from '../server/chat/knowledge';
+import { DESCRIBED_REPOS, newProjectsSection, technologyIndex } from '../server/chat/projects';
+import { REPO_STACKS } from '../src/data/repoStacks';
 import { buildTurns, linkify } from '../src/lib/chat';
 
 const ORIGIN = 'https://kavisha.online';
@@ -184,4 +188,74 @@ test('linkify turns URLs and emails into links, leaving punctuation out', () => 
     { type: 'text', text: '!' },
   ]);
   assert.deepEqual(linkify('No links here'), [{ type: 'text', text: 'No links here' }]);
+});
+
+const apiError = (status: number, code: string) =>
+  OpenAI.APIError.generate(status, { error: { code, message: code } }, undefined, new Headers());
+
+test('withModelFallback moves to the next model only when one is retired', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const tried: string[] = [];
+  const answer = await withModelFallback(['old', 'old', 'new', 'unused'], async (model) => {
+    tried.push(model);
+    if (model === 'old') throw apiError(404, 'model_not_found');
+    return model;
+  });
+  assert.equal(answer, 'new');
+  assert.deepEqual(tried, ['old', 'new']);
+});
+
+test('withModelFallback does not retry other errors, and reports the last retired model', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let calls = 0;
+  const failWith = (status: number, code: string) => async () => {
+    calls += 1;
+    throw apiError(status, code);
+  };
+  await assert.rejects(withModelFallback(['a', 'b'], failWith(429, 'insufficient_quota')), { status: 429 });
+  assert.equal(calls, 1);
+  await assert.rejects(withModelFallback(['a', 'b'], failWith(404, 'model_not_found')), { status: 404 });
+  assert.equal(calls, 3);
+});
+
+test('the chatbot learns about a new repo from the daily snapshot, without repeating described ones', () => {
+  const section = newProjectsSection(
+    [
+      { name: 'Brakmasra', description: 'Storefront', homepage: null },
+      { name: 'new-idea_app', description: 'A new idea.', homepage: 'https://new.example/' },
+      { name: 'quiet', description: null, homepage: null },
+    ],
+    { 'new-idea_app': { allLanguages: ['Go', 'CSS'] } },
+  );
+  assert.doesNotMatch(section, /Brakmasra/);
+  assert.match(section, /- new idea app \(https:\/\/new\.example\/\): A new idea\. Languages: Go, CSS\./);
+  assert.match(section, /- quiet: no description published yet\.$/);
+  assert.equal(newProjectsSection([]), '');
+});
+
+test("each described repo has a knowledge entry that lists the site's stack for it", () => {
+  const lines = KNOWLEDGE.split('\n');
+  for (const [repo, title] of Object.entries(DESCRIBED_REPOS)) {
+    const entry = lines.find((line) => line.startsWith(`- ${title}`))?.toLowerCase();
+    assert.ok(entry, `no knowledge entry for ${repo}`);
+    const missing = (REPO_STACKS[repo] ?? []).filter((tech) => !entry.includes(tech.toLowerCase()));
+    assert.deepEqual(missing, [], `${title} is missing tech in knowledge.ts`);
+  }
+});
+
+test('technologyIndex lists each technology with the projects that use it', () => {
+  const index = technologyIndex(
+    [{ name: 'Brakmasra' }, { name: 'new-idea_app', homepage: 'https://new-idea.vercel.app/' }],
+    { brakmasra: ['Next.js'] },
+    { brakmasra: { allLanguages: ['TypeScript', 'Shell'] }, 'new-idea_app': { allLanguages: ['TypeScript', 'Jupyter Notebook'] } },
+  );
+  assert.deepEqual(index.trim().split('\n'), [
+    '## Projects by technology',
+    '- Jupyter: new idea app',
+    '- Next.js: Brakmasra',
+    '- React: Brakmasra',
+    '- TypeScript: Brakmasra; new idea app',
+    '- Vercel: new idea app',
+  ]);
+  assert.equal(technologyIndex([]), '');
 });
