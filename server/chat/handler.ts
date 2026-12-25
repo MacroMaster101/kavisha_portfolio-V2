@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { KNOWLEDGE } from './knowledge.js';
+import { newProjectsSection, technologyIndex } from './projects.js';
 
 // The portfolio chatbot's server side, shared by the Vercel function (api/chat.ts) and
 // the Vite dev server. The browser never sees the API key: it posts the conversation
@@ -8,6 +9,9 @@ import { KNOWLEDGE } from './knowledge.js';
 // OpenAI model for the chat. CHAT_MODEL switches it without a code change (for example
 // gpt-5.4-nano, or gpt-4.1-mini for a non-reasoning model).
 const DEFAULT_MODEL = 'gpt-5.4-mini';
+// Tried in order when OpenAI has retired the model above, so the chat keeps working until
+// the default is updated.
+const BACKUP_MODELS = ['gpt-5.4-nano', 'gpt-4.1-mini'];
 
 // Reasoning models (gpt-5 and later, o-series) take a reasoning effort; the ChatGPT
 // "chat" aliases and older GPT-4 models reject it.
@@ -36,7 +40,9 @@ const SYSTEM_PROMPT = `You are the assistant on Kavisha Liyanage's portfolio web
 
 How to answer:
 - Use only the facts in the knowledge section below. If a question about Kavisha isn't answered there, say you don't know and suggest emailing him. Never invent projects, employers, dates, grades, or links.
-- When asked which projects use a technology, name only the ones whose own entry lists it.
+- When asked which projects use a technology, answer from its line in "Projects by technology": name every project on that line and no others. If it has no line, check the project entries instead, and if none mentions it, say none of his listed projects use it.
+- Give his email only when the visitor asks how to reach him or the answer isn't in the knowledge section. Don't add it, or an offer to say more, to an answer that is already complete.
+- Speak naturally about "his projects"; never mention entries, a knowledge section, or a knowledge base.
 - Talk about Kavisha in the third person. You are a guide to his work, not Kavisha himself.
 - Don't commit to anything on his behalf (interviews, start dates, salary, availability for a specific role). Point those questions to his email.
 - Keep answers short: usually 2 to 5 sentences, or a few "- " bullet lines for lists. Plain text only, no markdown headings, bold, or tables. Write links as bare URLs.
@@ -46,7 +52,7 @@ How to answer:
 - Latency-sensitive; begin your visible answer immediately.
 
 <knowledge>
-${KNOWLEDGE}
+${KNOWLEDGE}${newProjectsSection()}${technologyIndex()}
 </knowledge>`;
 
 /** Checks the posted body and returns the turns to send, or an error message. */
@@ -113,6 +119,23 @@ export interface ChatDeps {
   allow: (key: string) => boolean;
 }
 
+const isMissingModel = (error: unknown) =>
+  error instanceof OpenAI.APIError && (error.status === 404 || error.code === 'model_not_found');
+
+/** Calls with each model in turn, moving on only when OpenAI no longer offers it. */
+export async function withModelFallback<T>(models: string[], call: (model: string) => Promise<T>): Promise<T> {
+  const candidates = [...new Set(models)];
+  for (const [i, model] of candidates.entries()) {
+    try {
+      return await call(model);
+    } catch (error) {
+      if (!isMissingModel(error) || i === candidates.length - 1) throw error;
+      console.error(`chat: model ${model} is unavailable, trying ${candidates[i + 1]}`);
+    }
+  }
+  throw new Error('No chat model configured.');
+}
+
 let client: OpenAI | undefined;
 
 // Streams an answer from OpenAI's Chat Completions API. The system prompt is identical on
@@ -121,22 +144,24 @@ let client: OpenAI | undefined;
 function startOpenAIStream(turns: ChatTurn[]): ChatStream | null {
   if (!process.env.OPENAI_API_KEY) return null;
   const openai = (client ??= new OpenAI());
-  const model = process.env.CHAT_MODEL || DEFAULT_MODEL;
+  const models = [process.env.CHAT_MODEL || DEFAULT_MODEL, DEFAULT_MODEL, ...BACKUP_MODELS];
   const controller = new AbortController();
   return {
     abort: () => controller.abort(),
     async *[Symbol.asyncIterator]() {
-      const stream = await openai.chat.completions.create(
-        {
-          model,
-          stream: true,
-          // Covers a reasoning model's thinking plus a short answer, and caps the cost of
-          // any one reply.
-          max_completion_tokens: 2048,
-          ...(isReasoningModel(model) ? { reasoning_effort: 'low' as const } : {}),
-          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...turns],
-        },
-        { signal: controller.signal },
+      const stream = await withModelFallback(models, (model) =>
+        openai.chat.completions.create(
+          {
+            model,
+            stream: true,
+            // Covers a reasoning model's thinking plus a short answer, and caps the cost of
+            // any one reply.
+            max_completion_tokens: 2048,
+            ...(isReasoningModel(model) ? { reasoning_effort: 'low' as const } : {}),
+            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...turns],
+          },
+          { signal: controller.signal },
+        ),
       );
       let reason: 'stop' | 'refusal' | 'length' = 'stop';
       for await (const chunk of stream) {

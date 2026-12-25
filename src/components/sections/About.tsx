@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Section } from '../ui/Section';
 import { countShippedProjects, fetchPublicGithubRepos, readGithubRepoCache } from '../../lib/github';
+import { PROJECT_COUNT } from '../../data/socialPreviews';
 import { PulseDot } from '../ui/PulseDot';
 import { Portrait } from '../ui/Portrait';
-
-const FALLBACK_PROJECT_COUNT = 19;
 
 const skills = [
   'TypeScript',
@@ -57,7 +56,7 @@ const techBadges = [
 export function About() {
   const [cachedRepos] = useState(readGithubRepoCache);
   const [projectsShipped, setProjectsShipped] = useState(() =>
-    cachedRepos ? countShippedProjects(cachedRepos) : FALLBACK_PROJECT_COUNT,
+    cachedRepos ? countShippedProjects(cachedRepos) : PROJECT_COUNT,
   );
 
   // Shares Projects' request (see fetchPublicGithubRepos), and skips it when cached.

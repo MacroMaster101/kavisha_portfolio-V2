@@ -46,6 +46,10 @@ type ProjectCategory = Exclude<Category, 'All'>;
 
 const REPO_DESCRIPTION_OVERRIDES: Record<string, string> = {
   'kavisha_portfolio-v2': 'Personal portfolio built with React 19, TypeScript, Vite, Tailwind CSS, Framer Motion, and Spline 3D, with a live GitHub project and release feed.',
+  'ecocycle-webapp': 'AI-assisted waste-pickup platform for residents, collectors, and council admins, with AI agents that classify waste and schedule pickups. Team project.',
+  it3091_ml_assignment: 'Machine-learning group project that predicts late-delivery risk when an order is placed, with a live Streamlit demo.',
+  'skillbridge-lk': 'Connects Sri Lankan students and early-career job seekers with small-business opportunities that match their skills. Team hackathon project.',
+  thilak_products_website: 'Catalog and inquiry website for Thilak Products, a Sri Lankan maker of cotton and oil-lamp wicks.',
 };
 
 const REPO_HOMEPAGE_OVERRIDES: Record<string, string> = {
