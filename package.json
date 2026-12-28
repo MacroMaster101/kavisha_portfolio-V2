@@ -22,7 +22,7 @@
   "dependencies": {
     "@splinetool/runtime": "^2.0.258",
     "@vercel/analytics": "^2.0.1",
-    "framer-motion": "^14.14.0",
+    "framer-motion": "^15.0.3",
     "lucide-react": "^1.94.0",
     "openai": "^7.80.0",
     "react": "^19.3.1",
