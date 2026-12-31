@@ -2,7 +2,7 @@
 // Resolved outside the browser so client loads skip the per-repo preview and language requests.
 
 // Own public repos; About shows this until the live count arrives.
-export const PROJECT_COUNT: number = 29;
+export const PROJECT_COUNT: number = 30;
 
 export const PROJECT_LIST: { name: string; description: string | null; homepage: string | null }[] = [
   {
@@ -171,6 +171,10 @@ export const PROJECT_METADATA: Record<string, {
       "CSS",
       "HTML"
     ],
+    "latestRelease": null
+  },
+  "ayubo-travel": {
+    "allLanguages": [],
     "latestRelease": null
   },
   "brakmasra": {
@@ -358,7 +362,7 @@ export const PROJECT_METADATA: Record<string, {
     "latestRelease": {
       "version": "v1.0.13",
       "url": "https://github.com/MacroMaster101/Stremio_Discord_Rich_Presence/releases/download/v1.0.13/Stremio-Discord-Presence-Setup-1.0.13.exe",
-      "downloads": 1514
+      "downloads": 1536
     }
   },
   "thilak_products_website": {
@@ -401,6 +405,7 @@ export const PROJECT_METADATA: Record<string, {
     "allLanguages": [
       "TypeScript",
       "CSS",
+      "HTML",
       "PLpgSQL",
       "JavaScript"
     ],
